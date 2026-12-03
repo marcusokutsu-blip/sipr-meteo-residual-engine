@@ -50,6 +50,13 @@ Post-processor that reads analysis-minus-observation innovations and model tende
 ### Generic
 Any host that can export residual arrays on a grid can feed the library (or a future C ABI / Python binding). The crate does not own the time step or the dynamical equations.
 
+### Heat-shield wafers (C++ plug-in)
+`plugins/tps-wafer/` is the C ABI for a host that exports per-wafer telemetry. Same residual step. It reports remaining work life. It does not replace the thermal-protection analysis, and the walls in that tree are stand-ins, not flight limits. See `plugins/tps-wafer/README.md` and `docs/SIPR_SpaceX_heatshield_wafer.md`.
+
+```sh
+make -C plugins/tps-wafer test demo
+```
+
 See `docs/Integration_Guide.md` for the detailed plug-in outline.
 
 ## How SIPR / Quadratic Relativity Is Used for This App

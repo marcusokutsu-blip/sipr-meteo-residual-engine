@@ -39,6 +39,13 @@ Map index travels with the residual key. Dual inverse uses the Klein involution.
 ### Generic residual-array feed
 Any host that can export residual arrays (NetCDF, GRIB, in-memory) can feed the library. A future C ABI or Python binding will simplify this.
 
+### Heat-shield wafer host (C++)
+`plugins/tps-wafer/` is that C ABI for a different host object: one wafer, not a forecast cell.
+The host exports telemetry residuals (temperature, heat flux, strain, thickness, emissivity, crack index) and flights flown.
+The plug-in calls the same residual step and returns remaining work life (`keep` / `watch` / `replace`).
+It does not own the entry trajectory or the material allowables. Default walls are constitutive stand-ins.
+Build with `make -C plugins/tps-wafer test demo`. The residual lock test must stay aligned with `src/lib.rs`.
+
 ## Safety Ceiling
 
 Set `ResidualParams.safety_wall` below the host’s calibrated wall. The `inside_safety` check and reconstructible-fraction metric keep the operating point inside published limits. Usual external skill scores are not the operative bound.

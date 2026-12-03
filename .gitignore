@@ -3,6 +3,9 @@
 **/*.rs.bk
 Cargo.lock
 
+# C++ plugin
+plugins/tps-wafer/build/
+
 # IDE
 .idea/
 .vscode/
