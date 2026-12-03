@@ -1,6 +1,6 @@
 WORKING NOTE — HEAT-SHIELD WAFER WORK LIFE
 
-SIPR residual plug-in on host telemetry
+SIPR residual of current width against recorded tolerance
 
 3 December 2026
 
@@ -10,64 +10,63 @@ Folder. plugins/tps-wafer/
 
 Parent. SIPR meteorological residual engine. Locked NASA / SpaceX meteorological note, 29 October 2026.
 
-House rules. Given first. Constitutive second. Open named. No fifth face. Software paths only. No new instruments. No flight limits invented here.
+House rules. Given first. Constitutive second. Open named. No fifth face. Software paths only. Recorded tolerances stay host parameters. No flight limits invented here.
 
 1. Purpose
 
-A C++ plug-in a host can link beside an existing thermal-protection analysis.
-The host already owns the entry model, the telemetry, and the inspection.
-The plug-in posts the residual of each wafer through the same residual step as the Rust crate and returns remaining work life.
-It does not replace the aerothermal solver, the structural model, or a certification life limit.
+A C++ maintenance scan a host can link beside an existing inspection record.
+The host already owns the wafer, the recorded nominal, the recorded tolerance, and the position on the ship.
+The plug-in equates the residual of the current width (gap and thickness when recorded), posts that residual through the same residual step as the Rust crate, and prints work life in four buckets: immediate replacement, 5 runs left, 10 runs left, operational.
+If any wafer is short of operational, the ship is marked for maintenance on the worst window.
+Off-spec wafers are repeated in walk order so the crew can find them: station down the ship, then clock out from the belly.
 
-Intended host class: a C++ process that can export per-wafer temperature, heat flux, strain, thickness, emissivity, crack index, and flights flown.
-SpaceX-class entry and recovery is the application named in the parent note.
 This tree does not ship SpaceX data and does not speak for SpaceX.
 
 2. Given host objects
 
-Per wafer, per seat:
+Per wafer:
 
-- Model temperature, heat flux, and strain.
-- Measured temperature, heat flux, and strain.
-- Coating emissivity, remaining thickness, crack index from inspection.
+- Identity, row, bay, axial station, clock from the windward centerline.
+- Recorded width: current, nominal, plus tolerance, minus tolerance.
+- Recorded gap and thickness on the same four numbers, when the host has them.
 - Flights already flown.
-- Host walls the operator chooses to stand in for the material ceiling. The defaults in code (1650 K, 4 MW/m², 2000 microstrain, 30 mm, 100 flights) are constitutive stand-ins so the demo runs. They are not a published vehicle limit.
+- Recorded design runs (default stand-in 100).
 
-3. Constitutive map — telemetry to residual
+The demo nominals (width 250 mm ± 0.20, gap 0.50 mm ± 0.05, thickness 30 mm ± 0.40) are so the report can be read. They are not a vehicle specification.
 
-Same token as the meteorological engine: (R, H, G, map).
+3. Constitutive map
 
-- Id. Direct thermal mismatch. R is |T_model − T_meas| / T_scale. H is the emissivity residual. G is only the overrun past the model, toward the wall. A nominal pulse that the model already predicted does not spend G.
-- C. Residual after the entry-physics step. R is the heat-flux leftover. H is thickness loss. G takes the worse of flux overrun and recession.
-- Tau. Lagged mechanical partner. R is the strain leftover. H is the crack index. G takes the worse of strain headroom and the crack index.
+Residual of a recorded gage, in tolerance units:
+
+```
+residual = (current − nominal) / tolerance on that side
+```
+
+Sign is kept for the report (wide / narrow, open / closed, thick / thin). The token takes the absolute residual.
+
+- Id. Width.
+- C. Gap.
+- Tau. Thickness.
 - TauC. Composition of the three. Not a fifth constructor.
 
-Map index travels with the key. All four maps remain involutions, as in the crate.
-Dual inverse, snap cost, contraction factor, safety ceiling, and recoverable pond are unchanged.
-`seat_dt` is the nondimensional seat, default 0.1. Mission elapsed time is not passed into the pond.
+Gradient G is the absolute residual, clamped at the tolerance wall. On or outside the wall, G is 1 and the wafer is immediate.
+Dual inverse, snap cost, contraction, safety ceiling, and the recoverable pond are the crate's step, unchanged.
+`seat_dt` stays the nondimensional seat, default 0.1.
 
-Partner enabled: recoverable content is posted back. Partner disabled: the same content is withheld. Withheld is the side-test for an inspection that must not credit the wafer.
-
-4. Work life
-
-The operative measure remains the joint reconstructible fraction, not RMSE and not peak temperature alone.
+4. Work life and the ship
 
 ```
-remaining fraction = cycle fraction left × pond health × worst reconstructible seat
-remaining flights  = design flights × remaining fraction
+runs left = design runs × runs not yet flown × pond health × reconstructible fraction
 ```
 
-Cycle fraction left is given by the host flight counter.
-Pond health is the recoverable pond above `energy_min`, capped so rebound cannot mint flights past the life the wafer started with.
-Worst seat is kept because a cooldown must not erase the seat that approached the wall.
-
-Disposition: keep, watch, replace. Replace also fires on the crack-replace index, on leaving the safety ceiling, or on the pond floor.
+The reconstructible fraction is the crate's own measure on the governing gage.
+Buckets: immediate at the wall or below, then 5 runs, then 10 runs, then operational above 10.
+The ship takes the worst bucket. The off-spec walk lists only wafers outside the recorded tolerance, in maintenance order, with row, bay, station, and clock.
 
 5. Status
 
-Plug-in skeleton and residual lock against the Rust step. Software only.
-Real telemetry, real walls, and any credit for remaining life stay with the host program.
-Analogies are not a qualification test.
+Plug-in prints the maintenance report. Residual step remains locked to `src/lib.rs`.
+Real records, real tolerances, and any decision to pull a ship stay with the host program.
 
 Clovis, California
 

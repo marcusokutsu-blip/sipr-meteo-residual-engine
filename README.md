@@ -51,7 +51,7 @@ Post-processor that reads analysis-minus-observation innovations and model tende
 Any host that can export residual arrays on a grid can feed the library (or a future C ABI / Python binding). The crate does not own the time step or the dynamical equations.
 
 ### Heat-shield wafers (C++ plug-in)
-`plugins/tps-wafer/` is the C ABI for a host that exports per-wafer telemetry. Same residual step. It reports remaining work life. It does not replace the thermal-protection analysis, and the walls in that tree are stand-ins, not flight limits. See `plugins/tps-wafer/README.md` and `docs/SIPR_SpaceX_heatshield_wafer.md`.
+`plugins/tps-wafer/` equates the residual of current wafer width against the recorded tolerance, then prints a maintenance report: immediate replacement, 5 runs left, 10 runs left, or operational. Off-spec wafers are listed with row, bay, station, and clock. It does not replace the thermal-protection analysis. Demo tolerances are stand-ins, not flight limits. See `plugins/tps-wafer/README.md` and `docs/SIPR_SpaceX_heatshield_wafer.md`.
 
 ```sh
 make -C plugins/tps-wafer test demo
