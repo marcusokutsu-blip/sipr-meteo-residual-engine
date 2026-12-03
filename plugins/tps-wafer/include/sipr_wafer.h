@@ -1,7 +1,7 @@
 // C ABI — heat-shield maintenance scan.
-// Equates the residual of current width (and any other recorded gage)
-// against the recorded tolerance, then buckets work life.
-// Positions are host grid coordinates. Tolerances are host records.
+// Buckets come from the manufacturer width degradation pattern,
+// formulated against the thickness no-go spec.
+// Positions are host grid coordinates. Pattern and no-go are host records.
 // Nothing in this header is a flight limit.
 
 #ifndef SIPR_WAFER_H
@@ -24,18 +24,17 @@ extern "C" {
 #define SIPR_RUNS_5 2
 #define SIPR_REPLACE_NOW 3
 
+#define SIPR_PATTERN_MAX 8
+
 typedef struct SiprShipScan SiprShipScan;
 
-/* One recorded parameter: current measurement against a recorded nominal and tolerance. */
-typedef struct SiprGage {
-    int recorded;
-    double current;
-    double nominal;
-    double tol_plus;
-    double tol_minus;
-} SiprGage;
+/* One point on the manufacturer width degradation pattern. */
+typedef struct SiprPatternPoint {
+    double runs;
+    double width_mm;
+} SiprPatternPoint;
 
-/* One wafer at inspection. Width is required. Gap and thickness are recorded when the host has them. */
+/* One wafer at inspection. Width and thickness are the current measurements. */
 typedef struct SiprWaferSeat {
     char wafer_id[24];
     int row;
@@ -43,9 +42,8 @@ typedef struct SiprWaferSeat {
     double station_m;
     double clock_deg;
     double flights_flown;
-    SiprGage width;
-    SiprGage gap;
-    SiprGage thickness;
+    double width_mm;
+    double thickness_mm;
 } SiprWaferSeat;
 
 typedef struct SiprLifeParams {
@@ -53,7 +51,6 @@ typedef struct SiprLifeParams {
     double c_bmo;
     int partner_enabled;
     double safety_wall;
-    double design_runs;
     double energy0;
     double energy_min;
     double seat_dt;
@@ -63,6 +60,15 @@ SIPR_API void sipr_life_params_default(SiprLifeParams* params);
 
 SIPR_API SiprShipScan* sipr_ship_scan_create(const SiprLifeParams* params);
 SIPR_API void sipr_ship_scan_reset(SiprShipScan* scan);
+
+/* Manufacturer record. Two to SIPR_PATTERN_MAX points. Runs must increase.
+   Width must be strictly monotonic. */
+SIPR_API int sipr_ship_scan_set_width_pattern(SiprShipScan* scan, const SiprPatternPoint* points,
+                                              int count);
+
+/* Thickness no-go. nominal_mm is as-manufactured. At or below nogo_mm the wafer is no-go. */
+SIPR_API int sipr_ship_scan_set_thickness_nogo(SiprShipScan* scan, double nominal_mm, double nogo_mm);
+
 SIPR_API int sipr_ship_scan_push(SiprShipScan* scan, const SiprWaferSeat* seat);
 SIPR_API int sipr_ship_report_fprint(const SiprShipScan* scan, FILE* out);
 SIPR_API void sipr_ship_scan_destroy(SiprShipScan* scan);

@@ -40,11 +40,13 @@ Map index travels with the residual key. Dual inverse uses the Klein involution.
 Any host that can export residual arrays (NetCDF, GRIB, in-memory) can feed the library. A future C ABI or Python binding will simplify this.
 
 ### Heat-shield wafer host (C++)
-`plugins/tps-wafer/` is the maintenance scan for one ship of wafers, not a forecast cell.
-The host exports, per wafer, the recorded width (nominal, plus tolerance, minus tolerance, current measurement), optional gap and thickness on the same record, flights flown, and the position (row, bay, station, clock).
-The plug-in equates `residual = (current − nominal) / tolerance on that side`, calls the same residual step, and prints four buckets: immediate replacement, 5 runs, 10 runs, operational.
-The ship line follows the worst wafer. Off-spec positions are printed in walk order.
-Default demo tolerances are constitutive stand-ins. Build with `make -C plugins/tps-wafer test demo`. The residual lock test must stay aligned with `src/lib.rs`.
+`plugins/tps-wafer/` is the maintenance scan for one ship of wafers.
+The host records a manufacturer width degradation pattern (`runs`, `width` points) and a thickness no-go (nominal, and the thickness at or below which the wafer is no-go).
+Each wafer then supplies current width, current thickness, flights flown, and position.
+Pattern runs left are read off the width pattern. Formulated runs are that life times the thickness margin above the no-go. At or below the no-go, the wafer is immediate.
+Buckets: immediate replacement, 5 runs, 10 runs, operational.
+The off-spec walk lists thickness no-go and width past the pattern, in station order.
+Demo numbers are constitutive stand-ins. Build with `make -C plugins/tps-wafer test demo`. The residual lock test must stay aligned with `src/lib.rs`.
 
 ## Safety Ceiling
 
