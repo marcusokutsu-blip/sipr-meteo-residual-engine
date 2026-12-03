@@ -1,9 +1,13 @@
-// C ABI for the SIPR heat-shield wafer plugin.
-// Host flight software owns aerothermal truth. This library only posts residuals.
-// Walls below are constitutive stand-ins, not flight limits.
+// C ABI — heat-shield maintenance scan.
+// Equates the residual of current width (and any other recorded gage)
+// against the recorded tolerance, then buckets work life.
+// Positions are host grid coordinates. Tolerances are host records.
+// Nothing in this header is a flight limit.
 
 #ifndef SIPR_WAFER_H
 #define SIPR_WAFER_H
+
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,80 +19,56 @@ extern "C" {
 #define SIPR_API __attribute__((visibility("default")))
 #endif
 
-#define SIPR_KEEP 0
-#define SIPR_WATCH 1
-#define SIPR_REPLACE 2
+#define SIPR_OPERATIONAL 0
+#define SIPR_RUNS_10 1
+#define SIPR_RUNS_5 2
+#define SIPR_REPLACE_NOW 3
 
-typedef struct SiprWaferScan SiprWaferScan;
+typedef struct SiprShipScan SiprShipScan;
 
-typedef struct SiprTelemetry {
-    double t_measured_k;
-    double t_model_k;
-    double heat_flux_mw_m2;
-    double heat_flux_model_mw_m2;
-    double strain_micro;
-    double strain_model_micro;
-    double thickness_mm;
-    double emissivity;
-    double crack_index;
+/* One recorded parameter: current measurement against a recorded nominal and tolerance. */
+typedef struct SiprGage {
+    int recorded;
+    double current;
+    double nominal;
+    double tol_plus;
+    double tol_minus;
+} SiprGage;
+
+/* One wafer at inspection. Width is required. Gap and thickness are recorded when the host has them. */
+typedef struct SiprWaferSeat {
+    char wafer_id[24];
+    int row;
+    int bay;
+    double station_m;
+    double clock_deg;
     double flights_flown;
-} SiprTelemetry;
+    SiprGage width;
+    SiprGage gap;
+    SiprGage thickness;
+} SiprWaferSeat;
 
 typedef struct SiprLifeParams {
     double chi_k;
     double c_bmo;
     int partner_enabled;
     double safety_wall;
-    double t_wall_k;
-    double q_wall_mw_m2;
-    double strain_wall_micro;
-    double thickness_nominal_mm;
-    double emissivity_nominal;
-    double t_scale_k;
-    double q_scale_mw_m2;
-    double strain_scale_micro;
-    double design_flights;
+    double design_runs;
     double energy0;
     double energy_min;
-    double replace_fraction;
-    double watch_fraction;
-    double crack_replace;
     double seat_dt;
 } SiprLifeParams;
 
-typedef struct SiprLifeReport {
-    double remaining_fraction;
-    double remaining_flights;
-    double reconstructible;
-    double reconstructible_worst;
-    double withheld_loss;
-    double pond_energy;
-    double gradient_g;
-    double cycle_fraction_left;
-    int contractive;
-    int disposition;
-    int samples;
-    double recon_id;
-    double recon_c;
-    double recon_tau;
-    double recon_tauc;
-    double r_id, h_id, g_id;
-    double r_c, h_c, g_c;
-    double r_tau, h_tau, g_tau;
-    double r_tauc, h_tauc, g_tauc;
-} SiprLifeReport;
-
 SIPR_API void sipr_life_params_default(SiprLifeParams* params);
 
-SIPR_API SiprWaferScan* sipr_wafer_scan_create(const SiprLifeParams* params);
+SIPR_API SiprShipScan* sipr_ship_scan_create(const SiprLifeParams* params);
+SIPR_API void sipr_ship_scan_reset(SiprShipScan* scan);
+SIPR_API int sipr_ship_scan_push(SiprShipScan* scan, const SiprWaferSeat* seat);
+SIPR_API int sipr_ship_report_fprint(const SiprShipScan* scan, FILE* out);
+SIPR_API void sipr_ship_scan_destroy(SiprShipScan* scan);
 
-SIPR_API void sipr_wafer_scan_reset(SiprWaferScan* scan);
-
-SIPR_API int sipr_wafer_scan_push(SiprWaferScan* scan, const SiprTelemetry* sample);
-
-SIPR_API int sipr_wafer_scan_report(const SiprWaferScan* scan, SiprLifeReport* report);
-
-SIPR_API void sipr_wafer_scan_destroy(SiprWaferScan* scan);
+/* Disposition of one wafer after the scan. Returns -1 if the id was not pushed. */
+SIPR_API int sipr_ship_wafer_disposition(const SiprShipScan* scan, const char* wafer_id);
 
 #ifdef __cplusplus
 }

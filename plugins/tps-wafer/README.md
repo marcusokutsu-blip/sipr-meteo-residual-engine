@@ -1,92 +1,75 @@
 # SIPR heat-shield wafer plugin
 
-C++ plug-in for a host that already has the aerothermal model and the telemetry.
-It does not fly the vehicle and it does not replace the heat-shield analysis.
-It posts each wafer's residuals through the same SIPR residual step as
-`sipr_meteo_residual`, then reports how much work life is left.
+C++ plug-in for a maintenance scan. The host sends each wafer's recorded width (and, when it has them, gap and thickness) plus where that wafer sits on the ship. The scan equates the residual of the current measurement against the recorded tolerance, runs it through the SIPR residual step, and prints remaining work life.
 
-Software only. Four Klein maps. No fifth face.
-Walls in this tree are constitutive stand-ins, not flight limits, and not SpaceX numbers.
+Buckets:
+
+- **Immediate replacement** — outside the recorded tolerance, on the tolerance wall, or no runs left
+- **5 runs left**
+- **10 runs left**
+- **Operational** — more than 10 runs
+
+If any wafer is not operational, the ship line says to schedule maintenance, and the window is the worst wafer. Off-spec wafers are listed again in walk order: nose to aft, belly first, with row, bay, station, and clock.
+
+Software only. Four Klein maps. No fifth face. Tolerances in the demo are stand-ins, not a vehicle spec and not SpaceX numbers.
 
 ## Build
-
-`g++` with C++17 is enough. CMake is not required.
 
 ```sh
 make -C plugins/tps-wafer test demo
 ```
 
-`test` locks the C++ residual step to the Rust crate (partner rebound, withheld loss, four involutions).
-`demo` scans three synthetic wafers through a twelve-seat entry pulse.
+`test` locks the residual step to the Rust crate. `demo` prints a full maintenance report and checks the four buckets.
 
-## What the host sends
-
-One `SiprTelemetry` seat per wafer:
-
-| Host channel | Residual use | Map |
-|---|---|---|
-| Measured temperature vs model | Direct mismatch `R`, excess over the model toward the wall `G` | Id |
-| Coating emissivity vs nominal | Observation residual `H` | Id |
-| Heat flux vs model | Residual after the entry-physics step | C |
-| Thickness vs nominal | Recession observation, and a wall approach | C |
-| Strain vs model | Lagged mechanical residual | Tau |
-| Crack index, 0 to 1 | Lagged observation, and a wall approach | Tau |
-| Flights already flown | Work-life counter. Not a residual. | — |
-
-`TauC` is the composition of those three. It is not a new constructor.
-
-`partner_enabled = 1` posts recoverable margin back through the dual inverse (coating and overrun that the ledger can still account for).
-`partner_enabled = 0` books that same residual as withheld loss. Use it when the inspection should not give the wafer credit.
-
-The step interval is `seat_dt` (default 0.1), the same nondimensional seat the meteorological crate uses.
-Do not pass raw mission seconds. A long `dt` would inflate the pond.
-
-## Work life
-
-Design life defaults to 100 flights. That number is a stand-in parameter.
+## What is equated
 
 ```
-remaining fraction = (flights left / design flights)
-                     × pond health
-                     × worst reconstructible fraction in the scan
+residual = (current − recorded nominal) / recorded tolerance on that side
 ```
 
-- Pond health is the recoverable-pond energy, capped at the life it started with, above the scrap floor (`energy_min`, default 0.15).
-- Reconstructible fraction is the crate's own measure: `1 − G` while a residual is present. The scan keeps the worst seat, so a peak that later cools is not forgotten.
-- `keep` at or above 60%, `watch` down to 20%, `replace` below that, or on a crack at the replace index (default 0.85), or if the step leaves the safety ceiling.
+Plus tolerance if the part is over nominal, minus tolerance if it is under. One tolerance unit is the wall. Width is posted on map Id, gap on C, thickness on Tau. TauC is the composition. The worst of those is the governing residual.
 
-External scores (RMSE, a single peak temperature) are not the bound.
+```
+runs left = recorded design runs
+            × fraction of design runs not yet flown
+            × pond health
+            × reconstructible fraction of the governing residual
+```
+
+A wafer inside tolerance can still fall into the 5-run or 10-run bucket when the residual has used the band, or when the recorded flight count has.
 
 ## Call
 
 ```c
 SiprLifeParams params;
 sipr_life_params_default(&params);
-SiprWaferScan* scan = sipr_wafer_scan_create(&params);
+SiprShipScan* scan = sipr_ship_scan_create(&params);
 
-SiprTelemetry seat = { /* host channels */ };
-sipr_wafer_scan_push(scan, &seat);
+SiprWaferSeat seat{};
+/* seat.wafer_id, row, bay, station_m, clock_deg, flights_flown */
+/* seat.width / gap / thickness: current, nominal, tol_plus, tol_minus */
+sipr_ship_scan_push(scan, &seat);
 
-SiprLifeReport report;
-sipr_wafer_scan_report(scan, &report);
-/* report.remaining_flights, report.disposition (SIPR_KEEP / WATCH / REPLACE) */
-
-sipr_wafer_scan_destroy(scan);
+sipr_ship_report_fprint(scan, stdout);
+sipr_ship_scan_destroy(scan);
 ```
 
-The shared library is `build/libsipr_tps_wafer.so`. The header is `include/sipr_wafer.h`.
+## Demo report (stand-in tolerances)
 
-## Demo, as run
+Ship result: **schedule maintenance — immediate**. Two wafers are off spec.
 
 ```
-W-0142    keep       87.8 flights left  (87.8%)  recon 0.998  G 0.002  withheld 0.000
-W-0881    watch      47.8 flights left  (47.8%)  recon 0.663  G 0.337  withheld 0.000
-W-2204    replace     0.6 flights left  ( 0.6%)  recon 0.013  G 0.987  withheld 1.827
-```
+OFF SPEC WALK  (nose to aft, belly first)
+  1. W-1603  row 19 bay 2  sta 24.20 m  clock +8.0° starboard  thickness thin  residual -2.00 tol
+  2. W-1844  row 22 bay 5  sta 28.80 m  clock +16.0° starboard  width wide     residual +1.80 tol
 
-`W-0142` tracks the model on flight 12.
-`W-0881` has lost coating and is running hot; the residual is still accountable, so it is watched, not scrapped.
-`W-2204` is cracked, recessed, and strained, with the partner channel closed. The withheld ledger is open and the wafer is at end of life.
+IMMEDIATE REPLACEMENT   W-1603 (thickness)   W-1844 (width)
+5 RUNS LEFT             W-1206  width residual -0.95 tol, still inside the band
+10 RUNS LEFT            W-0611  width +0.90 tol
+                        W-0902  gap open +0.90 tol
+                        W-0707  in spec; 90 of 100 recorded runs already flown
+OPERATIONAL             W-0102, W-0308, W-2101
+```
 
 ## Constitutive note
 
