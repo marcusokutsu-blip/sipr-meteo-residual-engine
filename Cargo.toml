@@ -1,0 +1,8 @@
+[package]
+name = "sipr_meteo_residual"
+version = "0.1.0"
+edition = "2021"
+description = "SIPR meteorological residual-ledger post-processor (constitutive testing vehicle)"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
