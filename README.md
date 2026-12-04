@@ -8,7 +8,7 @@ This is a **constitutive residual post-processor**. It does **not** replace any 
 
 **Status**: Constitutive testing vehicle. Not a host close. Software only. No fifth face.
 
-Author: Marcus Scott Okutsu · Independent researcher · Clovis, California  
+Author: Marcus Scott Okutsu · Independent researcher · Fresno, California  
 Theory: Quadratic Relativity (SIPR is the mechanism)
 
 ## Quick Start
@@ -95,4 +95,4 @@ See `CONTRIBUTING.md`.
 ## Contact / Program
 
 SIPR program · Quadratic Relativity  
-Author: Marcus Scott Okutsu · Clovis, California
+Author: Marcus Scott Okutsu · Fresno, California
